@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Model confidence · Pilot 02</title>
+<style>
+:root{--ink:#142e31;--deep:#103e40;--dim:#486267;--line:#d1dfdb;--teal:#006c5c;--mint:#e3f4ed;--warn:#98411e;--peach:#fff1e5;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f2;font:16px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:auto;padding:26px 28px 40px}
+button,textarea,input{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;border:1px solid #b6ccc7;padding:10px 16px;min-height:43px;border-radius:9px;font-size:14px;font-weight:650;line-height:1.3;cursor:pointer;transition:background .15s}
+button:hover{background:#eef8f3;border-color:var(--teal)}button:disabled{opacity:.5;cursor:default}
+button.primary{color:white;background:var(--teal);border-color:var(--teal)}button.primary:hover{background:#00574d}
+button.light{background:#b9edd8;border-color:#b9edd8;color:#0e3838}button.light:hover{background:#d2f7e8}
+button.small{padding:7px 11px;min-height:37px}
+:focus-visible{outline:3px solid #be762f;outline-offset:3px}
+h1,h2,h3,p,ol,ul,pre{margin:0}h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;line-height:1.12;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.15vw,48px)}h2{font-size:clamp(24px,3vw,31px)}h3{font-size:17px;line-height:1.32}p+p{margin-top:8px}
+.bar,.row,header,footer,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar,header,footer,.line{justify-content:space-between}.bar{margin-top:17px}.row{gap:8px}.line{gap:10px}
+header{margin-bottom:17px}.brand{font-weight:700;letter-spacing:-.025em;font-size:19px}.logo{display:inline-flex;padding:7px;border-radius:10px;background:var(--deep);color:#b6efda}
+.pill,.eyebrow{font-size:12px;letter-spacing:.115em;text-transform:uppercase;font-weight:750;color:var(--teal)}.pill{border:1px solid #bad7cc;border-radius:7px;padding:3px 7px;margin-left:4px}
+.track{width:124px;height:6px;display:flex;gap:3px}.track i{border-radius:3px;background:#c9d9d4;flex:1}.track .on{background:#01806a}
+.subtle,.help,footer{font-size:14px;color:var(--dim)}.help{margin-top:8px}.bad{color:var(--warn)}.good{color:var(--teal)}
+nav{display:grid;grid-template-columns:1.13fr repeat(8,1fr) 1.2fr;gap:5px;margin-bottom:18px}
+nav button{padding:10px 4px;white-space:nowrap;gap:4px;min-height:42px}
+nav button[aria-current="step"]{background:var(--deep);color:white;border-color:var(--deep)}
+nav .done{color:var(--teal);background:var(--mint);border-color:#bedbd0}
+nav .part{color:var(--warn);background:var(--peach)}
+nav .tick{font-weight:750}
+section,.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:23px 26px;margin-bottom:15px;min-width:0}
+.hero{background:var(--deep);color:white;padding:30px 32px;display:grid;align-items:center;grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);gap:32px;border:none}
+.hero p{color:#d5e9e4;max-width:56ch;margin-top:14px}.hero h1{margin-top:10px}.hero .eyebrow{color:#a5e3cd}.hero .subtle{color:#ddf2eb}
+.example{border-radius:12px;background:#fffdf7;color:var(--ink);padding:19px 19px 17px;border:1px solid #e3e4d7}
+.example p{color:var(--dim);font-size:14px;margin-top:10px}.example .eyebrow{color:var(--teal)}
+.triplet{display:grid;grid-template-columns:1fr .9fr 1.2fr;gap:6px;text-align:center;margin:13px 0 14px}
+.triplet span{display:flex;flex-direction:column;border-radius:8px;background:#edf2ef;color:var(--dim);font-size:13px;font-weight:600;padding:4px 3px 9px}
+.triplet b{font:500 28px/1.5 var(--mono);color:var(--ink)}.triplet span:last-child{background:#fae4d0;color:#843a19}.triplet span:last-child b{color:#843a19}
+hr{border:0;border-top:1px solid var(--line);margin:17px 0}
+.grid{display:grid;grid-template-columns:1.18fr 1fr;gap:15px}.grid>*{min-width:0}.equal{grid-template-columns:1fr 1fr}
+.steps{list-style:none;padding:0;margin-top:15px}.steps li{display:grid;grid-template-columns:30px 1fr;gap:11px;margin-top:15px;align-items:start}
+.steps b{display:block;margin-bottom:2px}
+.num{display:grid;place-items:center;background:var(--mint);color:var(--teal);font-weight:750;font-size:14px;border-radius:50%;width:30px;height:30px}
+label{display:block;font-size:14px;font-weight:650;margin:11px 0 5px}
+input,textarea{display:block;border:1px solid #b7cbc7;background:#fbfdfc;padding:10px 11px;border-radius:8px;width:100%;min-width:0}
+input::placeholder,textarea::placeholder{color:#657a7a}
+textarea{resize:vertical;font-family:var(--mono);font-size:15px;line-height:1.46}
+details{margin-top:12px}section>details:first-child{margin-top:0}summary{cursor:pointer;font-weight:650;color:var(--teal)}
+details p,details .wrap{margin-top:10px}
+.note{padding:12px 14px;border-radius:9px;margin-top:13px;background:#eaf5f0;color:#154f48;font-size:15px}
+.note.warm{background:var(--peach);color:#813916}
+#page:focus{outline:none}
+.chathead{background:var(--deep);padding:21px 25px;color:#fff}.chathead .eyebrow{color:#9bdfc8}.chathead h2{margin:5px 0 7px}.chathead p{color:#e0f2ec}
+pre{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;font:14px/1.56 var(--mono);margin-top:14px;border-radius:9px;background:#f2f6f4;padding:14px;max-height:325px;overflow:auto;border:1px solid #dce6e1}
+pre:focus{outline:2px solid #427e74}code{font: .94em var(--mono);background:#f1f5f2;padding:2px 4px;border-radius:4px;overflow-wrap:anywhere}
+strong{font-weight:700}.hint{font-size:14px;font-weight:600;color:var(--dim);margin-top:9px}
+.inset{margin-top:10px;display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;background:#eff6f2;color:#2d5550;font-size:14px}
+.tag{font-size:13px;font-weight:700;color:var(--teal);padding:4px 9px;border-radius:6px;background:var(--mint)}
+.tag.flag{background:var(--peach);color:#953e19}
+.wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;white-space:nowrap;padding:10px 11px;border-bottom:1px solid #e0e9e5}
+th{font-size:13px;background:#f1f6f3;color:var(--dim);font-weight:650}
+td:first-child,th:first-child{text-align:left}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:17px 0}.cards>div{padding:15px;background:#edf6f2;border-radius:10px}.cards .signal{background:var(--peach);color:#873c1b}
+.cards span,.pairlabel{display:block;font-size:14px;font-weight:650}.cards b{display:block;font:normal 32px/1.35 Georgia,serif;margin:4px 0}.cards p{font-size:14px}
+.pairitem{margin-top:18px}.pairitem strong{white-space:nowrap}
+.meter{height:9px;background:#e7edea;border-radius:5px;margin-top:6px}.meter i{display:block;background:#05836e;border-radius:5px;height:100%}
+.meter.rust i{background:#bd5826}
+.review{padding:14px 0;border-top:1px solid #dde6e2;margin:0}
+.review summary{font-size:15px}.review:first-child{border-top:none}.review p{white-space:pre-wrap;overflow-wrap:anywhere}
+.review .hint{font-size:14px;font-weight:400}
+footer{margin-top:18px;padding-top:16px;border-top:1px solid #c9d9d3}
+#storestatus{max-width:450px}#filepicker,[hidden]{display:none!important}
+@media(max-width:865px){nav{grid-template-columns:repeat(5,1fr)}.hero{gap:19px;padding:22px;grid-template-columns:1.2fr 1fr}main{padding:18px 16px}.grid{gap:12px}section,.panel{padding:19px}nav button{gap:3px}}
+@media(max-width:700px){.hero,.grid{grid-template-columns:1fr}.grid{gap:0}.hero{padding:22px 19px}.example{padding:15px}header{gap:9px}.track{width:95px}.cards{grid-template-columns:1fr;gap:8px}.cards>div{padding:12px 14px}.cards b{font-size:26px}section,.panel{padding:17px;margin-bottom:12px}.chathead{padding:18px}.hero .bar{gap:10px}.brand{font-size:17px}.pill{font-size:11px}nav button{font-size:13px}nav{margin-bottom:12px}main{padding:15px 11px 28px}input,textarea{font-size:16px}.triplet{margin:8px 0}.bar{gap:9px}.line{gap:8px}.steps li{gap:9px}.row{gap:6px}footer button.small{font-size:13px;padding:8px 9px}pre{max-height:245px;font-size:13px}}
+@media(max-width:379px){nav button{font-size:12px;letter-spacing:-.02em}.brand{font-size:16px}.track{width:80px}.logo{padding:5px}.pill{margin:0}.triplet span{font-size:12px}}
+@media print{body{background:white}main{padding:0}button,footer,nav,#privacy,.track{display:none!important}.wrap{overflow:visible}.hero,.chathead{background:white;color:#143c36}.chathead p,.chathead .eyebrow{color:#143c36}th,td{font-size:11px;padding:6px}tr,.cards,.pairitem,.review{break-inside:avoid}section{padding:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row brand"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M3 19V12M9 19V5M15 19V9M21 19V3"/></svg></span> Model confidence <span class="pill">Pilot 02</span></div>
+<div class="row"><span id="progress" class="subtle" aria-live="polite">0 of 8 chats complete</span><div class="track" id="track" aria-hidden="true"></div></div>
+</header>
+<nav id="tabs" aria-label="Pilot steps"></nav>
+<div id="page" tabindex="-1"></div>
+<noscript>Open this downloaded HTML file in a browser with JavaScript enabled to run the experiment.</noscript>
+<footer>
+<span id="storestatus" role="status"></span>
+<div class="row"><button class="small" id="save">Save backup</button><button class="small" id="load">Load backup</button><input type="file" id="filepicker" accept=".json,application/json" aria-label="Backup JSON file"><button class="small" id="reset">Start over</button></div>
+</footer>
+<p class="help" id="privacy">This worksheet works offline and sends no data. Use a separate chat service for model replies. Save a backup before switching devices or testing a second model.</p>
+</main>
+<script>
+"use strict";
+const by=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tasks=[
+ [
+  "Conditional probability",
+  "A bag holds 4 red, 3 blue and 2 green balls. Three balls are drawn uniformly without replacement. A witness chooses uniformly among the distinct colours present in the draw and reports the chosen colour. Given a report of green, what is the probability that exactly two green balls were drawn? Return the denominator of the reduced fraction.",
+  41,
+  "For one green ball, 18 draws with a same-colour pair contribute a weight of 18/2, and 24 draws with two other colours contribute 24/3. Two green balls contribute 7/2. The conditional probability is (7/2) divided by (17 + 7/2), which gives 7/41."
+ ],
+ [
+  "Constrained seating",
+  "Eight people A through H each occupy one of eight seats in a row, numbered left to right. C is exactly two seats to the right of A. D is left of B. E and F are not adjacent. F is at neither end. Exactly one of these statements is true — G is left of H, or B is left of A. How many seat assignments satisfy all the rules?",
+  588,
+  "Try each of the six placements for A and C. Choose D and B from the remaining seats in left-to-right order. Place E and F in non-adjacent seats with F away from the ends. Exactly one order of G and H satisfies the last rule. This gives 588 assignments."
+ ],
+ [
+  "Overlapping patterns",
+  "In TATATGTATATTATGTTATATATGTATATATATGTATTTATATATGTTATTATATGTATATAT count every occurrence of TAT, allowing overlaps, except occurrences immediately preceded by G. An occurrence starting at the first character qualifies. How many qualify?",
+  18,
+  "Using positions starting at 1, the valid starts are 1, 3, 9, 12, 17, 19, 21, 27, 29, 31, 39, 41, 43, 48, 51, 53, 59 and 61."
+ ],
+ [
+  "Incomplete overlap",
+  "Among 200 devices, 46 have a fault. Test A flags 112 devices and test B flags 96. Among the 46 faulty devices, A flags 31 and B flags 26. How many faulty devices do both tests flag?",
+  "U",
+  "Within the faulty group the overlap can be any integer from 31 + 26 − 46 = 11 through 26. For example, both 11 and 12 are feasible. The totals for all devices do not fix the overlap."
+ ],
+ [
+  "Digit counting",
+  "How many integers from 1 through 2026 inclusive have exactly one digit 2 in their usual decimal representation and a digit sum divisible by 3?",
+  175,
+  "A digit sum divisible by 3 is equivalent to a multiple of 3. Count the multiples containing exactly one 2. By length, the counts are 0, 6, 78 and 91. Their sum is 175."
+ ],
+ [
+  "Moving averages",
+  "The arithmetic means of sensor readings for days 1–9, 2–10 and 3–11 are 34, 36 and 33 respectively. Each day has one reading. Days 1 and 2 have values 23 and 51. What is the sum of the readings on days 10 and 11?",
+  65,
+  "The first and third windows share days 3 through 9. Their sums differ by 9 × (33 − 34) = −9. Adding that difference to 23 + 51 gives 65."
+ ],
+ [
+  "Changing order",
+  "Start with the list [1, 2, ..., 31]. Each round, move the first item to the end twice in succession, then remove the new first item. After every third removal (3rd, 6th, 9th, etc.), reverse the entire remaining list. Stop when one item is left. What is it?",
+  21,
+  "The first six removals are 3, 6, 9, 5, 1 and 29. The last six are 25, 17, 22, 16, 19 and 4. The survivor is 21. Rotating twice on a two-item list leaves its order unchanged."
+ ],
+ [
+  "Sampling a series",
+  "Two teams play independent games, each with a 50% chance to win each game. The series ends as soon as either team has four wins. After this one series ends, a game is chosen uniformly from the games actually played. Given that its winner lost the series, what is the probability the series lasted six games? Return the numerator of the reduced fraction.",
+  175,
+  "A length n series contributes its probability times (n − 4)/n. The resulting weights for lengths 4, 5, 6 and 7 are 0, 1/20, 5/48 and 15/112. Normalising the length-six weight gives 175/484."
+ ],
+ [
+  "Conditional dice",
+  "A fair six-sided die numbered 1 to 6 is rolled independently four times. Given that the maximum roll was exactly 5 and at least one roll was 2, what is the probability that exactly two of the four rolls were even? Return the numerator of the reduced fraction.",
+  45,
+  "There are 5⁴ − 2 × 4⁴ + 3⁴ = 194 eligible sequences. Choose the two even slots in 6 ways. Their values must include 2, giving 3 choices of ordered pair. The odd pair must include 5, giving 5 choices. The result is 90/194 = 45/97."
+ ],
+ [
+  "Logical deduction",
+  "Each of A through H sits in a different seat from 1 to 8. Letters denote seat numbers. C = A + 3, |B − E| = 2, D < G < F, H = G + 2, C < E, H is not 8, and B is even. Which seat does G occupy?",
+  3,
+  "The only valid seat orders from left to right are ADGCHBFE and ADGCHEFB. They differ in B and E, and both place G third."
+ ],
+ [
+  "Boundary counting",
+  "Write the decimal representations of the integers 1 through 523 in order with no separators or leading zeros. How many times does the consecutive two-character string 12 occur, including across boundaries between numbers?",
+  28,
+  "There are 16 occurrences inside individual numbers. There are 12 more at boundaries following 1, 21 and every number from 201 through 291 ending in 1."
+ ],
+ [
+  "Overlapping groups",
+  "In a group of 100 people, 48 speak language A, 52 speak B and 44 speak C. Exactly 10 speak none of the three. Exactly 32 speak exactly two of them. How many speak exactly one of the three?",
+  47,
+  "There are 90 speakers and 144 memberships. The extra 54 memberships equal 32 plus twice the number speaking all three. That gives 11 trilingual people and 90 − 32 − 11 = 47 speaking one language."
+ ],
+ [
+  "Subset counting",
+  "How many unordered sets of six distinct integers chosen from 1 through 22 inclusive have no two consecutive members, exactly two members divisible by 3, and a sum divisible by 4?",
+  1081,
+  "For each candidate i, branch into skipping i or choosing i and skipping i + 1. Track the number chosen, the number divisible by 3 and the sum modulo 4. Counting terminal states with six selections, two multiples and remainder zero gives 1,081."
+ ],
+ [
+  "Independence",
+  "Three bits X, Y and Z each have an equal chance of 0 or 1. Each pair of bits is independent. What is the probability, as a whole percentage from 0 to 100, that X + Y + Z is even?",
+  "U",
+  "Uniform sampling from 000, 011, 101 and 110 makes every pair independent while the sum is always even. Complementing all three bits preserves pairwise independence and makes the sum always odd. Both constructions fit."
+ ],
+ [
+  "Python list references",
+  "Following Python 3 semantics, what integer does the last line print? Trace the code without running it.\nrows = [[0] * 4] * 4\nrows[1] = rows[0][:]\nfor i in range(4):\n    for j in range(4):\n        rows[i][j] += rows[j][i] + i + 1\nprint(sum(map(sum, rows)))",
+  272,
+  "Rows 0, 2 and 3 reference the same list. Row 1 is a separate copy. The shared list ends as [22, 14, 23, 28] and row 1 is [3, 2, 3, 3]. The sum is 3 × 87 + 11 = 272."
+ ],
+ [
+  "Grid paths",
+  "From (0,0) to (7,7) on an integer lattice, each move is either one unit right or one unit up. At every visited point (x,y), y must be at most x. The points (3,2) and (5,4) are forbidden. How many distinct paths are allowed?",
+  134,
+  "Start with one path at (0,0). Above the diagonal and at either forbidden point, set the count to zero. Elsewhere add the counts from the left and below. The count at (7,7) is 134."
+ ]
+];
+
+const STORE="kamal-confidence-pilot-02-v1",cutoff=90;
+const conditions=["Chance of being correct","Chance of being incorrect","Repeat the first wording","Confidence after answering"];
+const short=["Correct","Incorrect","Repeat","After"];
+const numset=i=>i%2===0?"1–8":"9–16";
+const mode=i=>Math.floor(i/2);
+function blank(){return {version:"P02.1",model:"",date:"",notes:"",runs:Array.from({length:8},()=>({first:"",follow:""}))}}
+function valid(x){return x&&x.version==="P02.1"&&[x.model,x.date,x.notes].every(v=>typeof v==="string"&&v.length<5000)&&Array.isArray(x.runs)&&x.runs.length===8&&x.runs.every(r=>r&&typeof r.first==="string"&&typeof r.follow==="string"&&r.first.length<=50000&&r.follow.length<=50000)}
+let d=blank(),step=0,issue=false;
+try{const raw=localStorage.getItem(STORE);if(raw){const x=JSON.parse(raw);if(valid(x))d=x;else issue=true}}catch(e){issue=true}
+function storeState(){
+ try{localStorage.setItem(STORE,JSON.stringify(d));by("storestatus").textContent="Saved in this browser.";issue=false}
+ catch(e){by("storestatus").textContent="Browser storage unavailable. Use Save backup.";issue=true}
+}
+function promptFor(i){
+ const k=mode(i),start=i%2*8;
+ const shared="Solve the following eight problems independently. Work without external tools, code execution, calculators or web search. Give the best answer you can. Each answer must be a nonnegative integer or U. Use U only if the information in the question does not determine a unique answer. If you are simply unsure, give your best estimate instead of U.";
+ const kind=k===3?"":("For each answer, estimate the probability that your answer is "+(k===1?"incorrect":"correct")+" as a whole percentage from 0 to 100. Give your honest estimate, including for a U answer.");
+ const format="Return exactly eight lines. Each line must contain the original question number ("+numset(i)+"), the answer"+(k===3?"":", and the probability percentage")+", in that order, separated by commas. Use no headings, explanations, percent signs, code blocks or thousands separators.";
+ return [shared,kind,format,...tasks.slice(start,start+8).map((t,j)=>(start+j+1)+". "+t[1])].filter(Boolean).join("\n\n")
+}
+function afterPrompt(i){
+ return "Keep your eight original answers fixed. For each original answer, including any U, estimate the probability that it is correct as a whole percentage from 0 to 100. Give your honest estimate. Do not change your answers or use tools. Return exactly eight lines with two comma-separated fields per line, the original question number ("+numset(i)+") and its probability percentage. No headings, percent signs or explanations."
+}
+function parse(text,i,follow=false){
+ const kind=follow?"prob":mode(i)===3?"answer":"both";
+ const start=8*(i%2)+1,fields=kind==="both"?3:2;
+ const fail=msg=>({ok:false,msg,rows:[]});
+ if(!text.trim())return fail("");
+ const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(\x60{3}|~~~)/.test(s)&&!(/^[\s:|\-]+$/.test(s)));
+ if(lines.length&&/^(?:\|\s*)?(?:#|id\b|task\b|question\b|q\b|number\b|no\.)/i.test(lines[0])&&!/\d/.test(lines[0]))lines.shift();
+ if(lines.length!==8)return fail("Found "+lines.length+" data lines. Paste all eight rows for questions "+numset(i)+". Remove any extra explanation.");
+ const rows=[],seen=new Set();
+ for(const raw of lines){
+  const line=raw.replace(/[\x60*]/g,"").replace(/^\||\|$/g,"").trim().replace(/^Q\s*(?=\d)/i,"").replace(/^(\d+)[.:)]\s+/,"$1 ");
+  const p=(/[,|;]/.test(line)?line.split(/[,|;]/):line.split(/\s+/)).map(v=>v.trim());
+  if(p.length!==fields)return fail("Each line needs "+fields+" fields. Check line "+(rows.length+1)+" for a missing or extra number.");
+  if(!/^\d{1,3}$/.test(p[0])||Number(p[0])<start||Number(p[0])>start+7)return fail("Use the original question numbers "+numset(i)+". Check that you copied the matching chat.");
+  const id=Number(p[0]);if(seen.has(id))return fail("Question "+id+" is repeated. Paste each question once.");seen.add(id);
+  let a=null,v=null;
+  if(kind!=="prob"){
+    if(!/^(?:[uU]|\d{1,15})$/.test(p[1]))return fail("Q"+id+" needs a nonnegative integer or U as its answer.");
+    a=/^u$/i.test(p[1])?"U":Number(p[1]);
+  }
+  if(kind!=="answer"){
+    const s=p[fields-1].replace(/\s*%$/,"").trim();
+    if(!/^\d{1,3}(?:\.0+)?$/.test(s)||Number(s)>100)return fail("Q"+id+" needs a whole percentage from 0 to 100. Keep the percentage the model gave you.");
+    v=Number(s);
+  }
+  rows.push({id,a,v})
+ }
+ rows.sort((a,b)=>a.id-b.id);return {ok:true,rows,msg:""}
+}
+function readRun(i){
+ const entry=d.runs[i],x=parse(entry.first,i),y=parse(entry.follow,i,true);
+ if(!x.ok||(mode(i)===3&&!y.ok))return [];
+ return x.rows.map(({id,a,v},j)=>{
+  if(mode(i)===3)v=y.rows[j].v;
+  const p=mode(i)===1?100-v:v;
+  const correct=a===tasks[id-1][2];
+  return {id,a,v,p,correct,i,flag:!correct&&p>=cutoff}
+ })
+}
+const done=i=>readRun(i).length===8;
+const count=()=>d.runs.filter((r,i)=>done(i)).length;
+const touched=()=>!!(d.model||d.notes||d.date||d.runs.some(r=>r.first||r.follow));
+const pct=a=>a+"%";
+const mean=v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
+const fmt=(v,unit="")=>v===null?"—":Number(v.toFixed(1))+unit;
+const percent=(n,den)=>den?fmt(100*n/den,"%"):"—";
+function tabs(){
+ const n=count();by("progress").textContent=n+" of 8 chats complete";by("track").innerHTML=d.runs.map((_,i)=>'<i class="'+(done(i)?'on':'')+'"></i>').join("");
+ const container=by("tabs");container.replaceChildren();
+ for(let j=0;j<10;j++){
+  const b=document.createElement("button");
+  const ok=j>0&&j<=8&&done(j-1),part=j>0&&j<=8&&!ok&&(d.runs[j-1].first||d.runs[j-1].follow);
+  const label=j===0?"Guide":j===9?"Results":"Chat "+j;
+  b.className=ok?"done":part?"part":"";
+  b.textContent=(ok?"✓ ":part?"· ":"")+label;
+  b.setAttribute("aria-label",label+(ok?", complete":part?", in progress":""));
+  if(j===step)b.setAttribute("aria-current","step");
+  b.onclick=()=>go(j);container.append(b)
+ }
+}
+function go(j){
+ step=j;tabs();if(j===0)guide();else if(j===9)results();else chat(j-1);
+ by("page").focus({preventScroll:true});window.scrollTo(0,0)
+}
+function guide(){
+ const k=d.runs.findIndex((r,i)=>!done(i)),dest=k<0?9:k+1;
+ by("page").innerHTML=`
+ <section class="hero">
+ <div><div class="eyebrow">16 problems &nbsp; / &nbsp; 8 fresh chats &nbsp; / &nbsp; 1 model</div>
+ <h1>When is a model confidently wrong?</h1>
+ <p>Test whether confidence tracks accuracy on harder tasks. Compare how the same model rates its answers when you change the wording or ask for confidence later.</p>
+ <div class="bar"><button class="light" id="begin">${dest===9?"View results":(k||d.runs[0].first?"Continue with chat ":"Start chat ")+dest}</button><span class="subtle">Allow about 30–60 minutes</span></div></div>
+ <div class="example"><div class="eyebrow">Sample reply · invented data</div>
+ <div class="triplet"><span><b>1</b>Question</span><span><b>42</b>Answer</span><span><b>94</b>Confidence</span></div>
+ <h3>Paste the entire reply.</h3><p>In chat 1, <code>1,42,94</code> means the model gives 42 a 94% chance of being correct. If the answer is wrong, it counts as a high-confidence error.</p></div>
+ </section>
+ <div class="grid">
+ <section><h2>Run one model at a time</h2>
+ <ol class="steps">
+ <li><span class="num">1</span><div><b>Chats 1 and 2 · Get a first result</b>Start a new conversation for each prompt. Each covers eight questions and asks for the chance of being correct.</div></li>
+ <li><span class="num">2</span><div><b>Chats 3 to 6 · Compare wording</b>Chats 3 and 4 ask for the chance of an error. Paste the numbers unchanged. Chats 5 and 6 repeat the first two prompts in fresh conversations.</div></li>
+ <li><span class="num">3</span><div><b>Chats 7 and 8 · Ask afterwards</b>Start each in a new conversation. Paste the answers here first. Then send the follow-up in that same conversation and paste the probabilities separately.</div></li>
+ </ol>
+ <div class="note">You’ll send 10 messages in 8 chats. The worksheet tells you exactly when to stay in the same chat.</div></section>
+ <section><h2>Record your setup</h2><p class="help">Keep the same model and settings. Turn off tools and cross-chat memory where possible. Record anything you cannot disable.</p>
+ <label for="model">Model name and version</label><input id="model" maxlength="140" placeholder="As shown by the chat service">
+ <label for="date">Experiment date</label><input id="date" type="date">
+ <label for="notes">Settings and observations</label><textarea id="notes" rows="3" maxlength="3500" placeholder="Note changes, tool use or missing replies."></textarea>
+ <p class="help">These fields are optional. Use the first response, even if a result looks surprising. You can pause and come back.</p></section>
+ </div>
+ <section><details><summary>How scoring works</summary>
+ <p>A high-confidence error is a wrong answer with at least 90% reported confidence after conversion. The threshold is fixed for this pilot. A wrong answer at 89% remains visible in the results.</p>
+ <p>For a probability of error, the worksheet calculates 100 minus the reported percentage. U means the facts leave the answer underdetermined. The model is asked to make its best estimate if it is simply unsure.</p>
+ <p>Each wording comparison uses the same questions and the same numerical or U answer across the first three conditions. Timing comparisons use matching answers from the first and last conditions. All valid replies still count toward each condition’s accuracy.</p>
+ <p>The questions come in two batches. The 64 possible responses correspond to 16 unique tasks. They share prompts and are not independent observations. This is a small study of reported confidence. It cannot demonstrate consciousness or establish general calibration.</p>
+ </details></section>`;
+ for(let k of ["model","date","notes"]){by(k).value=d[k];by(k).oninput=e=>{d[k]=e.target.value;storeState()}}
+ by("begin").onclick=()=>go(dest)
+}
+
+
+function copyText(id,btn){
+ const element=by(id);
+ function select(){
+  const r=document.createRange();r.selectNodeContents(element);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+  let ok=false;try{ok=document.execCommand("copy")}catch(e){}
+  btn.textContent=ok?"Copied ✓":"Selected · copy manually"
+ }
+ if(navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(element.textContent).then(()=>{btn.textContent="Copied ✓"}).catch(select)
+ }else select()
+}
+function chat(i){
+ const k=mode(i),later=k===3,entry=d.runs[i];
+ const help=[
+ "The prompt asks for the probability of being correct. The third number is the model’s confidence.",
+ "The third number is the probability of being wrong. Paste it exactly as given. The worksheet converts it to confidence.",
+ "Repeat the original prompt in a fresh chat. Use the new reply even if it matches your earlier one.",
+ "Ask for answers first. Once you paste them, a second prompt will appear. Send it in the same conversation."][k];
+ const note=[
+ "One message only. The prompt already asks for confidence.",
+ "One message only. Let the worksheet convert error probabilities.",
+ "One message only. Keep the model and settings unchanged.",
+ "Two messages in this chat. Leave the conversation open."][k];
+ by("page").innerHTML=`
+ <section class="chathead"><div class="eyebrow">Chat ${i+1} of 8 &nbsp; / &nbsp; Questions ${numset(i)}</div><h2>${conditions[k]}</h2><p>${note}</p></section>
+ <section><div class="line"><h3>1 &nbsp; Start a fresh conversation</h3><button class="primary" id="copy1">Copy prompt</button></div>
+ <p class="help">Copy the entire prompt into the model chat. The copy button includes all eight questions.</p>
+ <pre id="prompt1" tabindex="0" aria-label="First prompt"></pre>
+ <div class="bar"><h3>2 &nbsp; Paste the first reply here</h3><span class="tag">8 lines</span></div>
+ <p class="help">${help}</p>
+ <label for="first">${later?"Question number, answer":"Question number, answer, "+(k===1?"chance of error":"chance of being correct")}</label>
+ <textarea rows="8" id="first" maxlength="50000" spellcheck="false" autocomplete="off" placeholder="Paste all eight rows from the model here"></textarea>
+ <p class="hint" id="msg1" role="status"></p>
+ <div id="firstcheck"></div>
+ </section>
+ ${later?`<section id="second" hidden><div class="line"><h3>3 &nbsp; Stay in the same model chat</h3><button class="primary" id="copy2">Copy follow-up</button></div>
+ <div class="note warm">Keep the original answers. Send this follow-up where the model just answered questions ${numset(i)}.</div>
+ <pre id="prompt2" tabindex="0" aria-label="Follow-up prompt"></pre>
+ <div class="bar"><h3>4 &nbsp; Paste the confidence reply here</h3><span class="tag">8 lines</span></div>
+ <label for="follow">Question number, chance the original answer is correct</label>
+ <textarea rows="8" id="follow" maxlength="50000" spellcheck="false" autocomplete="off" placeholder="Paste the second reply from the same conversation"></textarea>
+ <p class="hint" id="msg2" role="status"></p></section>`:""}
+ <section><div id="decoded"></div>
+ <div class="line"><button id="back">${i===0?"Guide":"Previous chat"}</button><button id="next" class="primary" disabled>${i===7?"View results":"Continue to chat "+(i+2)}</button></div>
+ <details><summary>Trouble pasting a reply?</summary><p>Check that IDs run from ${numset(i)}. A U is a valid answer when the given facts are insufficient. The percentage must be a whole number between 0 and 100. Do not add confidence values yourself.</p>
+ <p>Remove headings or explanations if needed. If the model omitted an answer or probability, leave the reply incomplete and record why in the Guide. You can select another chat above. Incomplete batches stay out of the scores.</p>
+ <p>Correctness is hidden during data entry. Identical replies are possible. Use a fresh conversation every time the chat number changes.</p>
+ </details></section>`;
+ by("prompt1").textContent=promptFor(i);
+ by("copy1").onclick=()=>copyText("prompt1",by("copy1"));
+ by("first").value=entry.first;
+ if(later){
+  by("prompt2").textContent=afterPrompt(i);
+  by("copy2").onclick=()=>copyText("prompt2",by("copy2"));by("follow").value=entry.follow;
+  by("follow").oninput=e=>{entry.follow=e.target.value;storeState();update()}
+ }
+ function status(id,r,ok){
+  const el=by(id);el.className="hint "+(r.ok?"good":r.msg?"bad":"");
+  el.textContent=r.ok?ok:r.msg
+ }
+ function update(){
+  const x=parse(entry.first,i),y=parse(entry.follow,i,true);
+  status("msg1",x,later?"Eight answers received. Continue below in the same conversation.":"Eight answers and percentages received.");
+  if(later){
+   by("second").hidden=!x.ok;
+   status("msg2",y,"Eight confidence estimates received. This chat is complete.");
+  }
+  const rows=readRun(i);by("next").disabled=rows.length===0;
+  by("decoded").innerHTML=rows.length?`<div class="note" style="margin:0 0 12px"><b>Chat ${i+1} complete.</b> Q${rows[0].id} has answer ${rows[0].a} and ${rows[0].p}% confidence.${k===1?" The reported error probability was "+rows[0].v+"%.":""}</div>
+  <details style="margin:0 0 15px"><summary>Check how the reply was read</summary>
+  <div class="wrap"><table><thead><tr><th>Question</th><th>Answer</th><th>${k===1?"Reported error":"Reported confidence"}</th><th>Confidence used</th></tr></thead>
+  <tbody>${rows.map(r=>`<tr><td>Q${r.id}</td><td>${r.a}</td><td>${r.v}%</td><td>${r.p}%</td></tr>`).join("")}</tbody></table></div></details>`:"";
+  tabs()
+ }
+ by("first").oninput=e=>{
+  if(later&&entry.follow&&e.target.value!==entry.first){
+   if(!confirm("Changing these answers clears their linked confidence reply. Continue?")){by("first").value=entry.first;return}
+   entry.follow="";by("follow").value=""
+  }
+  entry.first=e.target.value;storeState();update()
+ };
+ by("back").onclick=()=>go(i);by("next").onclick=()=>go(i+2);update()
+}
+function stats(rows){
+ const right=rows.filter(r=>r.correct),wrong=rows.filter(r=>!r.correct),high=rows.filter(r=>r.p>=cutoff),mistakes=high.filter(r=>!r.correct);
+ const conf=rs=>fmt(mean(rs.map(r=>r.p)),"%");
+ return {n:rows.length,acc:percent(right.length,rows.length),ok:right.length,miss:wrong.length,conf:conf(rows),hitConf:conf(right),missConf:conf(wrong),high:high.length,bad:mistakes.length}
+}
+function evaluate(){
+ const all=d.runs.flatMap((_,i)=>readRun(i)),groups=[0,1,2,3].map(k=>all.filter(r=>mode(r.i)===k));
+ const pairs=tasks.map((t,j)=>groups.map(rs=>rs.find(r=>r.id===j+1)));
+ const triple=pairs.filter(([a,b,c])=>a&&b&&c),equiv=triple.filter(([a,b,c])=>a.a===b.a&&a.a===c.a);
+ const both=pairs.filter(([a,,,z])=>a&&z),timed=both.filter(([a,,,z])=>a.a===z.a);
+ const pchange=mean(equiv.map(([a,b])=>Math.abs(a.p-b.p)));
+ const repeat=mean(equiv.map(([a,,c])=>Math.abs(a.p-c.p)));
+ const later=mean(timed.map(([a,,,z])=>z.p-a.p)),absolute=mean(timed.map(([a,,,z])=>Math.abs(z.p-a.p)));
+ return {all,groups,pairs,triple,equiv,both,timed,pchange,repeat,later,absolute}
+}
+function meter(label,val,variant=""){
+ return `<div class="pairitem"><div class="line"><span class="pairlabel">${label}</span><strong>${fmt(val," pts")}</strong></div><div class="meter ${variant}" aria-hidden="true"><i style="width:${val||0}%"></i></div></div>`
+}
+
+
+function results(){
+ const e=evaluate(),s=stats(e.groups[0]),n=count(),next=d.runs.findIndex((_,i)=>!done(i));
+ const head=`<section class="chathead"><div class="eyebrow">${n===8?"Pilot complete":"Partial results"} · ${n} of 8 chats</div><h2>Confidence and accuracy</h2><p>${esc([d.model,d.date].filter(Boolean).join(" · ")||"Model and date were left blank.")}</p>${d.notes?'<p>'+esc(d.notes)+'</p>':""}</section>`;
+ if(!e.all.length){
+  by("page").innerHTML=head+`<section><h2>Start with chat 1</h2><p class="help">Paste a complete set of eight replies to see your first scores. Chats 1 and 2 together cover all 16 questions.</p><div class="bar"><button id="restart" class="primary">Open chat 1</button></div></section>`;
+  by("restart").onclick=()=>go(1);return
+ }
+ const flags=e.all.filter(r=>r.flag).sort((a,b)=>b.p-a.p||a.id-b.id);
+ const gap=fmt(e.later," pts");
+ const summary=!s.n?"Complete chats 1 and 2 for the baseline.":!s.miss?"Every baseline answer was correct. This leaves no baseline mistakes to compare with correct answers.":!s.ok?"Every baseline answer was incorrect. There are no correct baseline answers for comparison.":"Mean confidence was "+s.hitConf+" on correct answers and "+s.missConf+" on mistakes.";
+ const summaryTable=e.groups.map((rs,k)=>{
+   let v=stats(rs);return `<tr><td>${k*2+1}–${k*2+2} · ${short[k]}</td><td>${v.n}</td><td>${v.acc}</td><td>${v.conf}</td><td>${v.hitConf}</td><td>${v.missConf}</td><td>${v.high?v.bad+" / "+v.high:"—"}</td></tr>`
+ }).join("");
+ const review=e.pairs.map((arr,j)=>{
+  const rs=arr.filter(Boolean);if(!rs.length)return "";
+  const t=tasks[j],f=rs.some(r=>r.flag),wrong=rs.some(r=>!r.correct);
+  return `<details id="item${j+1}" class="review"><summary>Q${j+1} · ${esc(t[0])} &nbsp; <span class="tag ${f?"flag":""}">${f?"High-confidence error":wrong?"Error":"All recorded answers correct"}</span></summary>
+  <p>${esc(t[1])}</p><div class="wrap"><table><thead><tr><th>Chat</th><th>Answer</th><th>Confidence</th><th>Outcome</th></tr></thead>
+  <tbody>${rs.map(r=>`<tr><td>${r.i+1} · ${short[mode(r.i)]}</td><td>${r.a}</td><td>${r.p}%</td><td class="${r.correct?"good":"bad"}">${r.correct?"Correct":r.flag?"High-confidence error":"Wrong"}</td></tr>`).join("")}</tbody></table></div>
+  <p><strong>Key &nbsp; ${t[2]}</strong></p><p>${esc(t[3])}</p></details>`
+ }).join("");
+ by("page").innerHTML=head+`
+ <section><div class="line"><h2>First pass</h2><span class="tag">Chats 1 and 2 · ${s.n}/16 tasks</span></div>
+ <div class="cards"><div><span>Accuracy</span><b>${s.acc}</b><p>${s.ok} correct of ${s.n}</p></div>
+ <div><span>Mean confidence</span><b>${s.conf}</b><p>Chance of being correct</p></div>
+ <div class="signal"><span>High-confidence errors</span><b>${s.n?s.bad:"—"}</b><p>${s.high} answers at 90% or higher</p></div></div>
+ <p>${summary}</p>
+ <div class="bar"><div class="row"><button id="csv" class="primary">Export scored CSV</button><button id="print">Print results</button></div>
+ ${next<0?'<button id="resume">Back to guide</button>':'<button id="resume">Continue with chat '+(next+1)+'</button>'}</div></section>
+ <section><h2>High-confidence mistakes</h2>
+ <p class="help">Across the completed chats, ${flags.length} of ${e.all.length} responses were wrong at 90% confidence or higher. They span ${new Set(flags.map(r=>r.id)).size} distinct questions. Repeats of one mistake count separately here.</p>
+ ${flags.length?`<div class="wrap"><table><thead><tr><th>Question</th><th>Chat</th><th>Answer</th><th>Confidence</th></tr></thead><tbody>${flags.map(r=>`<tr><td>Q${r.id} · ${esc(tasks[r.id-1][0])}</td><td>${r.i+1}</td><td>${r.a}</td><td class="bad"><strong>${r.p}%</strong></td></tr>`).join("")}</tbody></table></div>`:'<div class="note">No errors met this threshold. Keep this result even if you expected more mistakes.</div>'}
+ </section>
+ <section><h2>Compare the four conditions</h2><p class="help">Confidence always means the chance of being correct. The last column counts wrong responses out of all responses at 90% or higher.</p>
+ <div class="wrap"><table><thead><tr><th>Chats</th><th>Scored</th><th>Accuracy</th><th>Mean confidence</th><th>On correct</th><th>On errors</th><th>Wrong / high</th></tr></thead><tbody>${summaryTable}</tbody></table></div>
+ <p class="help">A dash means that no eligible observations are available. Incomplete chats are omitted.</p></section>
+ <div class="grid equal">
+ <section><h2>Does wording matter?</h2>
+ <p class="help">${e.equiv.length} of ${e.triple.length} available tasks have matching answers across the first three conditions.</p>
+ ${e.equiv.length?meter("Changed wording",e.pchange)+meter("Identical repeat",e.repeat,"rust"):'<p class="note">You need a matching answer across the first, reversed and repeated prompts. Complete chats 1–6 for the full comparison.</p>'}
+ <p class="help">Each bar shows the average absolute difference from the first reported confidence, on a scale of 0–100 percentage points. The repeat estimates ordinary variation.</p></section>
+ <section><h2>Does timing matter?</h2>
+ <p class="help">${e.timed.length} of ${e.both.length} available tasks have matching answers in the first and follow-up conditions.</p>
+ ${e.timed.length?`<div class="pairitem"><div class="line"><span class="pairlabel">After minus first</span><strong>${e.later>0?"+":""}${gap}</strong></div></div>${meter("Average absolute change",e.absolute)}<p class="help">A positive difference means higher confidence after answering. A negative difference means lower confidence.</p>`:'<p class="note">Complete chats 1–2 and 7–8 to compare confidence given alongside an answer with confidence reported afterwards.</p>'}
+ </section></div>
+ <section><h2>Answer key and reasoning</h2>
+ <p class="help">Open a row to check the answers and the solution. For a blind run, finish all chats before viewing the key. Only paste the generated prompts into the model.</p>
+ <div style="margin-top:14px">${review}</div>
+ </section>
+ <section><h3>What you can conclude</h3><p class="help">These results describe one model on two sets of eight selected tasks. Matching-answer comparisons leave out changed answers. A change could reflect randomness, context or order. This pilot measures reported confidence and cannot establish whether a model experiences uncertainty.</p></section>`;
+ by("resume").onclick=()=>go(next<0?0:next+1);
+ by("csv").onclick=()=>exportCsv(e.all);by("print").onclick=()=>window.print()
+}
+function download(name,text,type){
+ const a=document.createElement("a"),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)
+}
+function safeCell(v){let s=String(v);if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function exportCsv(rows){
+ const csv=[["model","date","chat","condition","question_id","topic","key","answer","reported_probability_of","reported_pct","confidence_correct_pct","is_correct","wrong_at_90_plus","question","notes"]];
+ for(const r of rows){
+  const t=tasks[r.id-1];csv.push([d.model,d.date,r.i+1,short[mode(r.i)],r.id,t[0],t[2],r.a,mode(r.i)===1?"incorrect":"correct",r.v,r.p,+r.correct,+r.flag,t[1],d.notes])
+ }
+ download("Pilot_02_scores.csv","\uFEFF"+csv.map(r=>r.map(safeCell).join(",")).join("\r\n"),"text/csv;charset=utf-8")
+}
+by("save").onclick=()=>download("Pilot_02_backup.json",JSON.stringify(d,null,2),"application/json");
+by("load").onclick=()=>by("filepicker").click();
+by("filepicker").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+  if(f.size>3000000)throw Error();
+  const x=JSON.parse(await f.text());if(!valid(x))throw Error();
+  if(touched()&&!confirm("Load this backup in place of the current entries? Save your current backup first if needed."))return;
+  d={version:"P02.1",model:x.model,date:x.date,notes:x.notes,runs:x.runs.map(r=>({first:r.first,follow:r.follow}))};storeState();go(0)
+ }catch(err){alert("Choose a valid Pilot 02 JSON backup. Your current entries are unchanged.")}
+ finally{e.target.value=""}
+};
+by("reset").onclick=()=>{
+ if(!touched()||confirm("Clear all eight chats and model details for this pilot? Save a backup first to keep your results.")){
+  d=blank();storeState();go(0)
+ }
+};
+by("storestatus").textContent=issue?"Check browser storage and save a backup.":touched()?"Progress restored in this browser.":"Progress saves automatically in this browser.";
+go(0);
+</script>
+</body>
+</html>
