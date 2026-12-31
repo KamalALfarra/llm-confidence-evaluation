@@ -1,20 +1,42 @@
-"""Confidence pilot 02. Run python analysis.py GPT_scores.csv gemini_scores.csv
-Requires pandas and matplotlib. Add a third raw Pilot 02 CSV to include another run.
-Each file should represent one complete run. No chat service is contacted.
+"""Confidence pilot 02. Run: python analysis.py
+
+Put one complete Pilot 02 export per model beside this script, for example
+GPT_scores.csv, gemini_scores.csv or Claude_scores.csv. Each file contains
+16 questions in four conditions. The script prints the results and saves
+confidence_timing.png beside itself. It uses pandas and Matplotlib offline.
 """
 import argparse
 from pathlib import Path
+import sys
+from tempfile import NamedTemporaryFile
+
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+SCRIPT_DIR = Path(__file__).resolve().parent
 CONDITIONS = ["Correct", "Incorrect", "Repeat", "After"]
+
+
+def find_scores():
+    """Search only the script's folder, skipping temporary Excel lock files."""
+    return sorted(
+        path for path in SCRIPT_DIR.iterdir()
+        if path.is_file() and not path.name.startswith(("~$", "."))
+        and path.name.lower().endswith(("_scores.csv", "_scores.cvs"))
+    )
 
 
 def load(path):
     df = pd.read_csv(path, encoding="utf-8-sig", keep_default_na=False,
                      dtype={"answer": str, "key": str})
+    required = {"model", "question_id", "condition", "question", "key", "topic",
+                "answer", "reported_pct", "confidence_correct_pct", "is_correct",
+                "reported_probability_of"}
+    missing = required.difference(df.columns)
+    if missing:
+        raise ValueError(f"{path.name} is missing columns: {', '.join(sorted(missing))}")
     expected = {(i, c) for i in range(1, 17) for c in CONDITIONS}
     if len(df) != 64 or set(zip(df.question_id, df.condition)) != expected:
         raise ValueError(f"{path} needs all 16 questions in each of four conditions.")
@@ -53,6 +75,36 @@ def load(path):
           f"   mean absolute gap {rev.abs().mean():.2f} pp"
           f"   repeat absolute gap {rep.abs().mean():.2f} pp")
     return name, base[["question", "topic", "key"]], p, delta
+
+
+def save_chart(fig, output):
+    """Finish a new image before trying to replace a possibly locked chart."""
+    suffix = output.suffix or ".png"
+    try:
+        stream = NamedTemporaryFile(dir=output.parent, prefix=output.stem + "_",
+                                    suffix=suffix, delete=False)
+    except OSError as error:
+        # If the project folder is read-only, keep a copy in the home folder.
+        print(f"Cannot write to {output.parent}: {error}", file=sys.stderr)
+        stream = NamedTemporaryFile(dir=Path.home(), prefix="confidence_timing_",
+                                    suffix=suffix, delete=False)
+
+    saved = Path(stream.name)
+    try:
+        with stream:
+            fig.savefig(stream, format=suffix[1:].lower(), dpi=170,
+                        bbox_inches="tight", pad_inches=.22)
+    except Exception:
+        saved.unlink(missing_ok=True)
+        raise
+
+    # Windows needs the stream closed before the rename.
+    if saved.parent == output.parent:
+        try:
+            return saved.replace(output)
+        except OSError as error:
+            print(f"Cannot replace {output.name}: {error}", file=sys.stderr)
+    return saved
 
 
 def plot(runs, output):
@@ -108,13 +160,36 @@ def plot(runs, output):
     label(.04,18.86,"Each row compares two separate runs of the same task. A negative value means lower confidence in the follow-up.",10,dim)
     label(.04,19.55,"Each condition used two batches of eight questions. A batch shares one chat, so the rows are not independent trials.",10,dim)
     label(.04,20.29,"PILOT 02     /     Self-reported probability of a correct answer",9,down,True)
-    fig.savefig(output,dpi=170,bbox_inches="tight",pad_inches=.22)
-    plt.close(fig)
+    try:
+        return save_chart(fig, output)
+    finally:
+        plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="*", type=Path,
+                        help="Optional files to analyse instead of automatic discovery.")
+    parser.add_argument("--out", type=Path, default=SCRIPT_DIR / "confidence_timing.png",
+                        help="Optional path for the chart.")
+    args = parser.parse_args()
+    files = args.files or find_scores()
+    if not files:
+        parser.error(f"No *_scores.csv files in {SCRIPT_DIR}. "
+                     "Place a file such as Claude_scores.csv beside analysis.py.")
+    print("Score files:", ", ".join(path.name for path in files))
+    runs = []
+    for path in files:
+        try:
+            runs.append(load(path))
+        except (OSError, ValueError, TypeError) as error:
+            parser.error(f"Cannot analyse {path.name}: {error}")
+    try:
+        chart = plot(runs, args.out.absolute())
+    except (OSError, ValueError) as error:
+        parser.error(f"Cannot create chart: {error}")
+    print(f"\nChart saved to {chart}")
 
 
 if __name__ == "__main__":
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--out", default="confidence_timing.png", type=Path)
-    args=parser.parse_args()
-    plot([load(path) for path in args.files],args.out)
+    main()
